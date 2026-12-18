@@ -8,5 +8,87 @@
 {% endblock %}
 
 {% block content %}
+<section aria-labelledby="page-title">
+  <div class="dashboard-heading">
+    <div>
+      <p class="eyebrow">Your workspace</p>
+      <h1 id="page-title">My tasks</h1>
+      <p class="intro">A little progress adds up. What’s on your list?</p>
+    </div>
+    <span class="list-count">{{ todo_lists|length }} list{% if todo_lists|length != 1 %}s{% endif %}</span>
+  </div>
 
+  <form method="post" class="new-list-form" aria-label="Create a to-do list">
+    {% if csrf_token is defined %}
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% endif %}
+    <input type="hidden" name="action" value="create_list">
+    <label class="sr-only" for="new-list-title">New list title</label>
+    <input id="new-list-title" name="title" type="text" maxlength="150"
+           placeholder="e.g. This week" required>
+    <button type="submit">New list</button>
+  </form>
+
+  {% if todo_lists %}
+    <div class="todo-lists">
+      {% for todo_list in todo_lists %}
+        <section class="todo-list-card" aria-labelledby="list-title-{{ todo_list.id }}">
+          <div class="todo-list-heading">
+            <h2 id="list-title-{{ todo_list.id }}">{{ todo_list.title }}</h2>
+            <span>{{ todo_list.items|length }} task{% if todo_list.items|length != 1 %}s{% endif %}</span>
+          </div>
+
+          {% if todo_list.items %}
+            <ul class="todo-items">
+              {% for item in todo_list.items %}
+                <li class="todo-item{% if item.is_done %} is-done{% endif %}">
+                  <form method="post" class="todo-toggle">
+                    {% if csrf_token is defined %}
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% endif %}
+                    <input type="hidden" name="action" value="toggle_item">
+                    <input type="hidden" name="item_id" value="{{ item.id }}">
+                    <input type="checkbox" id="item-{{ item.id }}" name="is_done"
+                           value="true" {% if item.is_done %}checked{% endif %}
+                           onchange="this.form.submit()"
+                           aria-label="Mark {{ item.description }} {% if item.is_done %}not done{% else %}done{% endif %}">
+                    <label class="todo-description" for="item-{{ item.id }}">{{ item.description }}</label>
+                  </form>
+                  <form method="post">
+                    {% if csrf_token is defined %}
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% endif %}
+                    <input type="hidden" name="action" value="delete_item">
+                    <input type="hidden" name="item_id" value="{{ item.id }}">
+                    <button class="item-delete" type="submit"
+                            aria-label="Delete {{ item.description }}">Delete</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-list">No tasks here yet. Add one below to get started.</p>
+          {% endif %}
+
+          <form method="post" class="add-item-form">
+            {% if csrf_token is defined %}
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% endif %}
+            <input type="hidden" name="action" value="add_item">
+            <input type="hidden" name="list_id" value="{{ todo_list.id }}">
+            <label class="sr-only" for="new-item-{{ todo_list.id }}">New task for {{ todo_list.title }}</label>
+            <input id="new-item-{{ todo_list.id }}" name="description" type="text"
+                   maxlength="255" placeholder="Add a task…" required>
+            <button type="submit">Add task</button>
+          </form>
+        </section>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-dashboard">
+      <p><strong>Your first list is one step away.</strong></p>
+      <p>Create a list above, then add tasks you want to keep track of.</p>
+    </div>
+  {% endif %}
+</section>
 {% endblock %}
