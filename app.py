@@ -54,6 +54,18 @@ class TodoList(db.Model):
                 cascade="all, delete-orphan",
         )
 
+        @property
+        def open_item_count(self):
+                return sum(1 for item in self.items if not item.is_done)
+
+        @property
+        def done_item_count(self):
+                return sum(1 for item in self.items if item.is_done)
+
+        @property
+        def total_item_count(self):
+                return len(self.items)
+
 
 class TodoItem(db.Model):
         __tablename__ = "todo_item"
@@ -71,6 +83,14 @@ def load_user(user_id):
 
 def get_owned_list_or_404(list_id):
         return TodoList.query.filter_by(id=list_id, user_id=current_user.id).first_or_404()
+
+
+def get_owned_item_or_404(item_id):
+        return (
+                TodoItem.query.join(TodoList)
+                .filter(TodoItem.id == item_id, TodoList.user_id == current_user.id)
+                .first_or_404()
+        )
 
 
 @app.route("/")
@@ -180,43 +200,50 @@ def create_item(list_id):
         if not description:
                 flash("Item description cannot be empty.", "error")
                 return redirect(url_for("dashboard"))
+        if len(description) > 255:
+                flash("Item description must be 255 characters or fewer.", "error")
+                return redirect(url_for("dashboard"))
         item = TodoItem(description=description, todo_list=todo_list)
         db.session.add(item)
         db.session.commit()
+        flash("Item added.", "success")
         return redirect(url_for("dashboard"))
 
 
 @app.route("/items/<int:item_id>/toggle", methods=["POST"])
 @login_required
 def toggle_item(item_id):
-        item = TodoItem.query.get_or_404(item_id)
-        get_owned_list_or_404(item.list_id)
+        item = get_owned_item_or_404(item_id)
         item.is_done = not item.is_done
         db.session.commit()
+        flash("Item marked as done." if item.is_done else "Item marked as open.", "success")
         return redirect(url_for("dashboard"))
 
 
 @app.route("/items/<int:item_id>/edit", methods=["POST"])
 @login_required
 def edit_item(item_id):
-        item = TodoItem.query.get_or_404(item_id)
-        get_owned_list_or_404(item.list_id)
+        item = get_owned_item_or_404(item_id)
         description = request.form.get("description", "").strip()
         if not description:
                 flash("Item description cannot be empty.", "error")
                 return redirect(url_for("dashboard"))
+        if len(description) > 255:
+                flash("Item description must be 255 characters or fewer.", "error")
+                return redirect(url_for("dashboard"))
         item.description = description
         db.session.commit()
+        flash("Item updated.", "success")
         return redirect(url_for("dashboard"))
 
 
 @app.route("/items/<int:item_id>/delete", methods=["POST"])
 @login_required
 def delete_item(item_id):
-        item = TodoItem.query.get_or_404(item_id)
-        get_owned_list_or_404(item.list_id)
+        item = get_owned_item_or_404(item_id)
         db.session.delete(item)
         db.session.commit()
+        flash("Item deleted.", "success")
         return redirect(url_for("dashboard"))
 
 
